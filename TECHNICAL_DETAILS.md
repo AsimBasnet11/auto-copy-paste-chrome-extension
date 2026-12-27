@@ -1,4 +1,4 @@
-# How It Was Made
+# Technical Details
 
 This document explains what technologies were used to build **Auto Copy & Paste** and how the extension works internally. The extension itself has no frameworks, libraries, build step, or package dependencies.
 
