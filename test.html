@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Copy &amp; Paste — Test Page</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --muted: #5b6475;
+      --line: #d9deea;
+      --accent: #1d4ed8;
+      --accent-soft: #e8efff;
+      --ok: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 18px 56px;
+      background:
+        radial-gradient(circle at 12% 0%, #e3edff 0, transparent 38%),
+        var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    main { max-width: 880px; margin: 0 auto; }
+    header { margin-bottom: 22px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.2; letter-spacing: -0.02em; }
+    header p { margin: 0; color: var(--muted); max-width: 72ch; }
+    .steps {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 22px;
+      padding: 16px 18px 16px 38px;
+      background: var(--accent-soft);
+      border: 1px solid #c7d7ff;
+      border-radius: 14px;
+      color: #1e3a8a;
+    }
+    .steps li { padding-left: 2px; }
+    .grid { display: grid; gap: 16px; }
+    @media (min-width: 760px) {
+      .grid.two { grid-template-columns: 1fr 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 26px rgba(33, 45, 80, 0.06);
+    }
+    .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+    .card .hint { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+    .sample-text { margin: 0; font-size: 1.06rem; }
+    .sample-text mark { background: #fff2b8; padding: 0 2px; border-radius: 3px; }
+    label.field { display: block; margin-bottom: 14px; }
+    label.field:last-child { margin-bottom: 0; }
+    .label-text { display: block; margin-bottom: 6px; font-size: 0.88rem; font-weight: 650; color: #374151; }
+    .tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font: 600 0.72rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      vertical-align: 1px;
+    }
+    .tag.warn { background: #fff1e6; color: #9a3412; }
+    .tag.safe { background: #e7f7ed; color: var(--ok); }
+    input[type="text"], input[type="password"], input[type="email"], textarea, .editable {
+      width: 100%;
+      border: 1px solid #c9d1e0;
+      border-radius: 10px;
+      background: #fbfcff;
+      color: var(--ink);
+      font: inherit;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+    }
+    input[type="text"], input[type="password"], input[type="email"] { min-height: 44px; }
+    textarea { min-height: 112px; resize: vertical; }
+    .editable { min-height: 112px; }
+    input:focus, textarea:focus, .editable:focus {
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    input[readonly], input:disabled {
+      background: #f1f3f8;
+      color: #5b6475;
+      cursor: not-allowed;
+    }
+    input[readonly]:focus, input:disabled:focus { box-shadow: none; border-color: #c9d1e0; }
+    .frame-wrap { margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    iframe { display: block; width: 100%; border: 0; }
+    .log-card { margin-top: 16px; }
+    #event-log {
+      margin: 0;
+      max-height: 150px;
+      overflow: auto;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #dbeafe;
+      font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre-wrap;
+    }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pill { padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 0.8rem; }
+    footer { margin-top: 24px; color: var(--muted); font-size: 0.88rem; }
+    code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; background: #eef1f7; padding: 1px 5px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Auto Copy &amp; Paste — Test Page</h1>
+      <p>Use this page to verify every behaviour of the extension. Open the extension toolbar icon to switch it <strong>ON</strong> (green badge) or <strong>OFF</strong> (grey badge).</p>
+    </header>
+
+    <ol class="steps">
+      <li><strong>OFF:</strong> selecting text should not change the clipboard, and right-clicking fields should show the normal browser menu.</li>
+      <li><strong>ON + copy:</strong> select the bold sample text with the mouse, or select it with <code>Shift</code> + arrow keys. It should reach the clipboard immediately.</li>
+      <li><strong>ON + paste:</strong> copy some text, then right-click inside an editable field below. The normal menu is replaced by an insertion at the caret, and <code>Ctrl+Z</code> undoes it.</li>
+      <li><strong>Replace selection:</strong> copy some text, select a word in the input, then right-click the selected word. The previously copied text should replace it.</li>
+    </ol>
+
+    <div class="grid two">
+      <section class="card">
+        <h2>Normal page text</h2>
+        <p class="hint">Auto-copied on mouseup or keyboard selection keyup; whitespace-only selections are ignored.</p>
+        <p class="sample-text" id="normal-text">Select this <strong>bright sample sentence</strong> to copy it. You can also drag across <mark>highlighted words</mark> or use <code>Shift</code> + arrow keys from the caret.</p>
+        <div class="pill-row">
+          <span class="pill">mouse drag</span>
+          <span class="pill">double-click word</span>
+          <span class="pill">Shift + arrow keys</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Single-line input</h2>
+        <p class="hint">Editable <code>&lt;input type="text"&gt;</code>. Right-click pastes at the caret or replaces the selected text.</p>
+        <label class="field">
+          <span class="label-text">Input <span class="tag">editable</span></span>
+          <input id="sample-input" type="text" value="Select a word here, then right-click it." autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span class="label-text">Email input <span class="tag">editable</span></span>
+          <input id="sample-email" type="email" value="hello@example.com" autocomplete="off" spellcheck="false">
+        </label>
+      </section>
+    </div>
+
+    <div class="grid two" style="margin-top: 16px;">
+      <section class="card">
+        <h2>Textarea</h2>
+        <p class="hint">Multi-line text keeps line breaks and paragraph spacing when pasted.</p>
+        <label class="field">
+          <span class="label-text">Textarea <span class="tag">editable</span></span>
+          <textarea id="sample-textarea" spellcheck="false">Right-click anywhere in this textarea to paste plain text.
+You can also select a phrase and replace it.</textarea>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Contenteditable</h2>
+        <p class="hint">Rich text host: pasted content is inserted as plain text, not HTML.</p>
+        <div id="sample-editable" class="editable" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false">This div is <strong>contenteditable</strong>. Select a few words and right-click to replace them, or right-click at the caret to paste.</div>
+      </section>
+    </div>
+
+    <div class="grid two" style="margin-top: 16px;">
+      <section class="card">
+        <h2>Protected fields</h2>
+        <p class="hint">Copy is blocked from the password field. Paste is skipped for disabled and read-only fields.</p>
+        <label class="field">
+          <span class="label-text">Password <span class="tag warn">never auto-copied</span></span>
+          <input id="sample-password" type="password" value="SecretPassword123!" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="label-text">Read-only input <span class="tag warn">normal menu</span></span>
+          <input id="sample-readonly" type="text" value="Read-only value: normal context menu" readonly>
+        </label>
+        <label class="field">
+          <span class="label-text">Disabled textarea <span class="tag warn">normal menu</span></span>
+          <textarea id="sample-disabled" disabled>Disabled textarea: normal context menu</textarea>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Non-editable area &amp; frame</h2>
+        <p class="hint">Right-clicking plain text shows the normal browser menu. <code>Shift</code> + right-click does the same even inside an editable field.</p>
+        <p class="sample-text" id="non-editable">Right-click this normal paragraph. No extension paste should happen here; the browser menu is expected.</p>
+        <div class="frame-wrap">
+          <iframe id="sample-frame" title="Frame test area" height="122" srcdoc="<!doctype html><html><body style='margin:0;padding:12px;font:15px/1.5 system-ui,sans-serif;color:#1f2937;background:#fff'><p style='margin:0 0 8px'>Text inside an iframe — select me too.</p><input id='frame-input' value='Frame input: right-click to paste here.' style='width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c9d1e0;border-radius:8px;font:inherit'></body></html>"></iframe>
+        </div>
+      </section>
+    </div>
+
+    <section class="card log-card">
+      <h2>Input event log <span class="tag safe">proof that fields receive input events</span></h2>
+      <p class="hint">Every <code>input</code> event fired by the fields above is listed here (most recent first). Programmatic right-click paste should produce a normal input event.</p>
+      <pre id="event-log" aria-live="polite">No input events yet.</pre>
+    </section>
+
+    <footer>
+      Tip: serve this file over <code>http://localhost</code> or <code>https://</code> for normal testing. For the legacy clipboard fallback, use a non-localhost plain <code>http://</code> address since browsers treat localhost as a secure context.
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const log = document.getElementById('event-log');
+      const lines = [];
+      const fields = ['sample-input', 'sample-email', 'sample-textarea', 'sample-editable', 'sample-password', 'sample-readonly', 'sample-disabled'];
+      fields.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function (event) {
+          const stamp = new Date().toLocaleTimeString();
+          const target = event.target;
+          const preview = 'value' in target ? target.value : target.textContent;
+          lines.unshift(stamp + '  #' + id + '  inputType=' + (event.inputType || 'n/a') + '  →  ' + JSON.stringify(String(preview).slice(0, 90)));
+          if (lines.length > 40) lines.length = 40;
+          log.textContent = lines.join('\n');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
