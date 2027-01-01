@@ -34,7 +34,7 @@ The icons were generated locally as static PNG files during development. No icon
 
 ## How It Works
 
-### 1. Toolbar toggle and badge
+### 1. Toggle, badge, and floating button
 
 `background.js` runs as a Manifest V3 service worker.
 
@@ -46,7 +46,16 @@ The icons were generated locally as static PNG files during development. No icon
 - Green **ON** means enabled; grey **OFF** means disabled.
 - `chrome.runtime.onInstalled`, `chrome.runtime.onStartup`, worker wake-up initialisation, and `chrome.storage.onChanged` keep the badge synchronized.
 
-Every content script also listens to `chrome.storage.onChanged`. When the toolbar icon is clicked, all open tabs and frames receive the new state immediately without reloading.
+Every content script also listens to `chrome.storage.onChanged`. When the state changes, all open tabs and frames receive it immediately without reloading.
+
+In addition to the toolbar icon, the content script mounts a floating toggle **inside the page** (`data-auto-copy-paste-toggle`, top frame only):
+
+- It is a shadow-DOM `<button role="switch">` pinned to the right edge. Collapsed it shows only **ON**/**OFF** at reduced opacity; on `:hover` or `:focus-visible` it slides out to reveal the "Auto Copy & Paste" label.
+- The button is rendered in **both** states — it must stay visible while OFF, otherwise there would be no way to turn the extension back on from the page.
+- Clicking it reads `enabled`, writes the flipped value to `chrome.storage.local`, and lets the shared `storage.onChanged` listener update every tab/frame and re-render the button, so the page button and toolbar badge never disagree.
+- Because the script runs at `document_start`, the host is mounted on `<body>` when available (or `<html>` first, then re-mounted into `<body>` once it exists).
+- Events originating on the widget are isolated: host-level capture guards stop mousedown/mouseup/contextmenu/drag/select propagation, and the copy/paste handlers ignore toggle events via `isToggleEvent()` (composed-path check) so clicking the button never copies, pastes, or opens a menu.
+- If the extension is reloaded while a tab stays open, the stale content script cannot reach storage; the button then shows a "reload this tab" toast instead of failing silently.
 
 ### 2. Automatic copy on selection
 
