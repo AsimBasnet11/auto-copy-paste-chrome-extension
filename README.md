@@ -1,6 +1,6 @@
 # Auto Copy & Paste
 
-A Chrome and Edge Manifest V3 extension that automatically copies selected text and pastes plain text when right-clicking an editable field. Click the toolbar icon to turn it ON or OFF. When it is OFF, the browser works normally.
+A Chrome and Edge Manifest V3 extension that automatically copies selected text and pastes plain text when right-clicking an editable field. Turn it ON or OFF from the toolbar icon or the floating button on the page. When it is OFF, the browser works normally.
 
 ## Load in Chrome
 

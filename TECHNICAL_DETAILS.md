@@ -7,13 +7,14 @@ This document explains what technologies were used to build **Auto Copy & Paste*
 | Technology | Used for |
 | --- | --- |
 | **HTML5** | The standalone `test.html` page used to demonstrate and verify the extension. |
-| **CSS** | Styling for `test.html` only. The extension has no popup or options page. |
+| **CSS** | Styling for `test.html`, plus the inline styles of the shadow-DOM floating toggle and toast in `content.js`. The extension has no popup or options page. |
 | **Vanilla JavaScript** | All extension behaviour in `background.js` and `content.js`. |
 | **JSON** | The Manifest V3 configuration in `manifest.json`. |
 | **PNG icons** | Static toolbar and extension icons in the `icons` folder. |
-| **Chrome/Edge Extension APIs** | Toolbar action, badge, storage, service worker lifecycle, and content-script injection. |
+| **Chrome/Edge Extension APIs** | Toolbar action, badge, storage, service worker lifecycle, content-script injection, and the floating in-page toggle. |
 | **Web Clipboard API** | Reading and writing the clipboard on secure pages with `navigator.clipboard.readText()` and `navigator.clipboard.writeText()`. |
 | **DOM Selection and Range APIs** | Reading page/contenteditable selections and restoring selection ranges for paste. |
+| **Shadow DOM** | Rendering the floating toggle (`<button role="switch">`) and error toasts in closed-off styles that page CSS cannot break. |
 | **Caret APIs** | `document.caretRangeFromPoint()` as a fallback for locating the right-click caret in contenteditable fields. |
 | **Editing commands and input events** | Native `document.execCommand('insertText')` for browser-managed insertion, with `InputEvent` fallback for controlled fields. |
 | **Node.js (development only)** | JavaScript and JSON syntax checks. It is not required to run the extension. |
@@ -24,8 +25,8 @@ This document explains what technologies were used to build **Auto Copy & Paste*
 | File | Responsibility |
 | --- | --- |
 | `manifest.json` | Manifest V3 settings, permissions, toolbar action, icons, service worker, and all-frame content script registration. |
-| `background.js` | Service worker that owns the ON/OFF state, toolbar click handling, persistence, and badge updates. |
-| `content.js` | Runs inside web pages and frames; handles automatic copy, right-click paste, clipboard fallback, and previous-clipboard handling. |
+| `background.js` | Service worker that owns the ON/OFF state, toolbar click handling, persistence, and badge updates (the floating in-page button flips the same stored flag). |
+| `content.js` | Runs inside web pages and frames; handles automatic copy, right-click paste, clipboard fallback, previous-clipboard handling, and the floating ON/OFF toggle (top frame only). |
 | `icons/icon16.png`, `icon32.png`, `icon48.png`, `icon128.png` | Extension and toolbar icons. |
 | `test.html` | Manual test page with normal text, inputs, a textarea, a contenteditable field, a password field, protected fields, and an iframe. |
 | `README.md` | Short loading, unloading, and usage instructions. |
@@ -153,7 +154,7 @@ The content script is registered with:
 - `match_about_blank: true`
 - `match_origin_as_fallback: true`
 
-This allows the same behaviour in ordinary cross-origin frames and `about:blank`/`srcdoc` frames whose origin can be matched by Chromium.
+This allows the same behaviour in ordinary cross-origin frames and `about:blank`/`srcdoc` frames whose origin can be matched by Chromium. The only exception is the floating toggle button, which is rendered in the **top frame only** (`window.top === window.self`); copy/paste still works inside sub-frames, which simply do not show a button.
 
 Only three permissions are requested:
 
@@ -173,6 +174,7 @@ The project was built in this order:
 4. Add previous-clipboard handling for selections made specifically to be replaced.
 5. Add the secure Clipboard API path and the insecure-HTTP fallback.
 6. Create `test.html` with the required field types and verify mouse, keyboard, iframe, React, Vue, and HTTP-fallback behaviour in Edge.
+7. Add the floating in-page toggle: a shadow-DOM `role="switch"` button (top frame only) that reads and flips the same `chrome.storage.local` flag as the toolbar icon, expands on hover/focus, and isolates its events so widget clicks never trigger page copy/paste. Verify in Edge that the button, storage, and toolbar badge stay in sync.
 
 ## Important Browser Limits
 
@@ -182,3 +184,4 @@ The project was built in this order:
 - Clipboard operations require document focus and a user gesture. Blocked reads or writes are handled without modifying the target field.
 - The HTTP fallback relies on deprecated `document.execCommand('copy')` and `document.execCommand('paste')`; future Chromium versions could restrict them further.
 - Native Ctrl+Z works with the primary `insertText` path. The synthetic DOM fallback updates framework state but cannot add an edit to the browser's native undo stack.
+- The floating toggle button appears only in the top frame of a page. It cannot appear on restricted pages where content scripts cannot run (`chrome://`, `edge://`, store pages), and a non-Shift right-click directly on the button is swallowed by design so it never pastes into a field behind it.
