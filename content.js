@@ -58,6 +58,202 @@
   let toastHost = null;
 
   // ---------------------------------------------------------------------------
+  // Floating ON/OFF toggle (inside the page, outside the toolbar)
+  // ---------------------------------------------------------------------------
+  // A small pill pinned to the right edge of the top frame. Collapsed it only
+  // shows "ON"/"OFF"; on hover or keyboard focus it expands to reveal the
+  // "Auto Copy & Paste" label and the switch. Clicking it flips the same
+  // chrome.storage flag the toolbar icon flips, so the button, the toolbar
+  // badge, and the copy/paste behaviour always stay in sync. It renders in
+  // both states so it can always be reached when OFF (which is exactly when
+  // the user needs it). At document_start the body may not exist yet, so the
+  // host is attached when the document becomes interactive/complete.
+
+  const TOGGLE_HOST_ATTR = 'data-auto-copy-paste-toggle';
+  let toggleHost = null;
+  let toggleButton = null;
+  let toggleStateEl = null;
+  let toggleStorageOk = false;
+
+  function isTopFrame() {
+    try {
+      return window.top === window.self;
+    } catch (error) {
+      // Cross-origin top access can throw in some embedded contexts; treat
+      // those frames as non-top so only the real top page gets the button.
+      return false;
+    }
+  }
+
+  function isToggleEvent(event) {
+    if (!toggleHost) return false;
+    try {
+      if (typeof event.composedPath === 'function') {
+        return event.composedPath().indexOf(toggleHost) !== -1;
+      }
+    } catch (error) { /* fall through to target checks */ }
+    const target = event.target;
+    return !!(target && toggleHost.contains(target));
+  }
+
+  function renderToggle() {
+    if (!toggleButton || !toggleStateEl) return;
+    toggleButton.dataset.state = enabled ? 'on' : 'off';
+    toggleButton.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    toggleButton.setAttribute(
+      'aria-label',
+      enabled
+        ? 'Auto Copy & Paste is ON. Activate to turn it OFF.'
+        : 'Auto Copy & Paste is OFF. Activate to turn it ON.'
+    );
+    toggleStateEl.textContent = enabled ? 'ON' : 'OFF';
+  }
+
+  function onToggleButtonClick() {
+    if (!toggleStorageOk) {
+      showToast('Auto Copy & Paste: reload this tab to use the toggle button.');
+      return;
+    }
+    try {
+      chrome.storage.local.get(STORAGE_KEY, (result) => {
+        if (chrome.runtime && chrome.runtime.lastError) {
+          showToast('Auto Copy & Paste: could not change the setting.');
+          return;
+        }
+        const next = !(result && result[STORAGE_KEY]);
+        chrome.storage.local.set({ [STORAGE_KEY]: next }, () => {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            showToast('Auto Copy & Paste: could not change the setting.');
+          }
+          // The storage.onChanged listener applies the new state (and
+          // re-renders this button) in every tab/frame right away.
+        });
+      });
+    } catch (error) {
+      showToast('Auto Copy & Paste: could not change the setting.');
+    }
+  }
+
+  function mountToggle(existingRoot) {
+    if (toggleHost && toggleHost.isConnected) return;
+
+    const root = existingRoot || document.documentElement;
+    if (!root) return;
+
+    const host = document.createElement('div');
+    host.setAttribute(TOGGLE_HOST_ATTR, 'true');
+    host.style.cssText = [
+      'all: initial',
+      'position: fixed',
+      'top: 96px',
+      'right: 0',
+      'z-index: 2147483647',
+      'font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
+      'color-scheme: light dark'
+    ].join(';');
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent =
+      ':host{all:initial}' +
+      '.acp-toggle{display:flex;align-items:center;gap:0;font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff;background:linear-gradient(135deg,#4f8ff7,#1d4ed8);border:1px solid rgba(255,255,255,.45);border-right:0;border-radius:999px 0 0 999px;padding:8px 11px;min-height:34px;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.35);opacity:.55;transform:translateX(calc(100% - 44px));transition:transform .18s ease,opacity .18s ease,background .18s ease;max-width:220px}' +
+      '.acp-toggle:hover,.acp-toggle:focus-visible{opacity:1;transform:translateX(0)}' +
+      '.acp-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
+      '.acp-toggle[data-state="off"]{background:linear-gradient(135deg,#9aa3b2,#5f6368)}' +
+      '.acp-label{white-space:nowrap;overflow:hidden;max-width:0;opacity:0;transition:max-width .18s ease,opacity .18s ease,margin .18s ease;margin-right:0}' +
+      '.acp-toggle:hover .acp-label,.acp-toggle:focus-visible .acp-label{max-width:150px;opacity:1;margin-right:9px}' +
+      '.acp-state{background:rgba(255,255,255,.92);color:#1d4ed8;border-radius:999px;padding:4px 8px;font-size:11px;letter-spacing:.04em;min-width:34px;text-align:center}' +
+      '.acp-toggle[data-state="off"] .acp-state{color:#3f4652}';
+    shadow.appendChild(style);
+
+    const button = document.createElement('button');
+    button.className = 'acp-toggle';
+    button.type = 'button';
+    button.setAttribute('role', 'switch');
+
+    const label = document.createElement('span');
+    label.className = 'acp-label';
+    label.textContent = 'Auto Copy & Paste';
+
+    const stateText = document.createElement('span');
+    stateText.className = 'acp-state';
+
+    button.appendChild(label);
+    button.appendChild(stateText);
+    button.addEventListener('click', onToggleButtonClick);
+    shadow.appendChild(button);
+
+    toggleHost = host;
+    toggleButton = button;
+    toggleStateEl = stateText;
+
+    // Root-level capture guards: clicks, context menus, drags, and text
+    // selection starting on the widget must never reach the page or trigger
+    // copy/paste. Button activation keys (Enter/Space) still work because
+    // they target the button itself, not an editable field.
+    host.addEventListener('mousedown', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+    host.addEventListener('mouseup', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+    host.addEventListener('contextmenu', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+    host.addEventListener('dragstart', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+    host.addEventListener('selectstart', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+
+    // The widget itself is not editable, so a keydown can only come from its
+    // button (or focus inside it): stop it reaching page selection shortcuts.
+    host.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+    }, true);
+    host.addEventListener('keyup', (event) => {
+      event.stopPropagation();
+    }, true);
+
+    try {
+      root.appendChild(host);
+    } catch (error) {
+      toggleHost = null;
+      toggleButton = null;
+      toggleStateEl = null;
+      return;
+    }
+
+    renderToggle();
+  }
+
+  function ensureToggle() {
+    if (!isTopFrame()) return;
+    if (toggleHost && toggleHost.isConnected) return;
+    if (document.body) {
+      mountToggle(document.body);
+    } else if (document.documentElement) {
+      mountToggle(document.documentElement);
+    }
+  }
+
+  function scheduleToggleMount() {
+    ensureToggle();
+    if (toggleHost && toggleHost.isConnected) return;
+    if (document.readyState === 'loading') {
+      document.addEventListener('readystatechange', ensureToggle, { once: true });
+      window.addEventListener('DOMContentLoaded', ensureToggle, { once: true });
+    }
+  }
+
+
+  // ---------------------------------------------------------------------------
   // Extension state
   // ---------------------------------------------------------------------------
 
@@ -74,9 +270,11 @@
     state.currentClipboard = null;
     state.previousClipboard = null;
     state.lastAutoCopy = null;
+    renderToggle();
   }
 
   try {
+    toggleStorageOk = true;
     chrome.storage.local.get(STORAGE_KEY, (result) => {
       if (chrome.runtime && chrome.runtime.lastError) return;
       setEnabled(result && result[STORAGE_KEY]);
@@ -90,6 +288,7 @@
   } catch (error) {
     // Usually means the extension was reloaded and this old content script is
     // still alive in the page. Staying OFF is the safe behaviour.
+    toggleStorageOk = false;
     console.warn('[Auto Copy & Paste] Could not read extension state:', error);
   }
 
@@ -353,7 +552,7 @@
   }
 
   function onMouseDown(event) {
-    if (!enabled) return;
+    if (!enabled || isToggleEvent(event)) return;
 
     if (event.button === 0) {
       // A new primary-button gesture starts a new selection session.
@@ -364,7 +563,7 @@
   }
 
   function onMouseUp(event) {
-    if (!enabled) return;
+    if (!enabled || isToggleEvent(event)) return;
     if (event.button !== 0) return; // ignore right/middle mouseup
     scheduleSelectionCopy('mouseup');
     lastPrimaryMouseDownTarget = null;
@@ -379,7 +578,7 @@
   }
 
   function onKeyDown(event) {
-    if (!enabled) return;
+    if (!enabled || isToggleEvent(event)) return;
 
     const key = String(event.key || '');
     const lower = key.toLowerCase();
@@ -398,7 +597,7 @@
   }
 
   function onKeyUp(event) {
-    if (!enabled) return;
+    if (!enabled || isToggleEvent(event)) return;
 
     const key = String(event.key || '');
     if (MODIFIER_KEYS.has(key)) return;
@@ -694,6 +893,11 @@
   }
 
   function onContextMenu(event) {
+    if (isToggleEvent(event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (!enabled) return;
     if (event.shiftKey) return; // Shift+right-click always shows the normal menu
 
@@ -970,7 +1174,7 @@
   // the next right-click on selected field text pastes what the user just
   // copied instead of treating it as an auto-copied field selection.
   function onExternalClipboardMutation(event) {
-    if (!enabled || !event.isTrusted) return;
+    if (!enabled || !event.isTrusted || isToggleEvent(event)) return;
     const target = event.target;
     if (isElement(target) && target.getAttribute('data-auto-copy-paste-temp') === 'true') return;
     state.currentClipboard = null;
@@ -986,6 +1190,7 @@
   // legacy clipboard fallback stops propagation at the target.
   document.addEventListener('copy', onExternalClipboardMutation, false);
   document.addEventListener('cut', onExternalClipboardMutation, false);
+  scheduleToggleMount();
   window.addEventListener('mousedown', onMouseDown, true);
   window.addEventListener('mouseup', onMouseUp, true);
   window.addEventListener('keydown', onKeyDown, true);
